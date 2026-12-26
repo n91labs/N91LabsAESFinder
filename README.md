@@ -56,3 +56,24 @@ The output key can be pasted directly into **FModel**, **retoc**, or other Unrea
 ## Disclaimer
 
 This tool is intended for educational purposes, reverse engineering research, and local game modding only.
+
+## FAQ / Troubleshooting
+
+### `Steam Error: Application load error T:0000065432`
+This is triggered by **SteamStub DRM**. It happens when the wrapper detects a debugger on launch, fails a `.text` integrity check (due to the `0xCC` breakpoint), or cannot find Steam context.
+- **Fix:** Unpack a copy of the `-Win64-Shipping.exe` using a tool like **Steamless**, place a `steam_appid.txt` (containing the game's Steam AppID) in the same `Win64` folder, and run `auto_aes_finder.py` on the unpacked executable. *(Remove the `.unpacked.exe` and `steam_appid.txt` once you have the key.)*
+- **Alternative:** Launch the game normally through Steam, attach **x64dbg** once it reaches the main menu, and set a breakpoint on `aesdec` before loading a level.
+
+### Breakpoint is set, but nothing happens (script stays waiting)
+- **Game is not encrypted:** Many indie and early-access UE4/UE5 titles do not encrypt their `.pak`/`.utoc` files at all, so the `FAES` decryption routine is never called. Try opening the game's `Paks` folder in **FModel** without a key first—if the archives open without a lock icon, no AES key is needed.
+- **Unused `aesdec` hooked:** The script sets a breakpoint on the *first* `aesdec` found in `.text`, which may belong to a third-party library (e.g., OpenSSL/TLS) that is not executed during startup.
+
+### `Process exited before the breakpoint was hit`
+- The game may have restarted itself through the Steam client, blocked debugger attachment via anti-cheat (EAC, BattlEye, etc.), or exited before any encrypted archives were read.
+
+### `Could not find aesdec instruction in the .text section`
+- The game is likely built with an older Unreal Engine version (or compiler flags) that uses software AES (S-Box lookup tables) instead of hardware **AES-NI** instructions. This script only supports AES-NI builds.
+
+### The script printed a key, but FModel / retoc rejects it
+- **Wrong `aesdec` hit:** The script hooks the *first* `aesdec` instruction in `.text`. If a third-party library (such as OpenSSL or Steam SDK) appears earlier in the binary, the script may capture a network/TLS key instead of the `.pak` key.
+- **Different register:** Depending on the compiler and build optimizations, the key pointer might be stored in `RDX`, `R8`, or `R9` instead of `RCX`.
